@@ -1,0 +1,6 @@
+.env
+.env.*
+.segredos/
+__pycache__/
+.pytest_cache/
+_teste.html

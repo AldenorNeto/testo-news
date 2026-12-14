@@ -1,0 +1,5 @@
+edge-tts==7.4.2
+feedparser==6.0.14
+mutagen==1.48.1
+pywebpush==2.5.0
+requests>=2.32

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<title>testoNews</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  :root {
+    --fundo: #f5f6f8; --card: #fff; --texto: #14171c; --sub: #5d6673; --linha: #e2e5ea;
+    --acento: #0f9d6e; --acento-texto: #fff; --erro: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --fundo: #0e1116; --card: #171b22; --texto: #eef0f3; --sub: #98a2b0; --linha: #262c36; --acento: #2dd4a0; --acento-texto: #04231a; --erro: #ff6b6b; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--fundo); color: var(--texto);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  [hidden] { display: none !important; }
+  svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  #erros { position: fixed; z-index: 50; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + 8px);
+    background: var(--erro); color: #fff; padding: 10px 12px; border-radius: 10px; font-size: 14px; white-space: pre-wrap; }
+
+  #carregando, #auth { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+  #auth img { width: 84px; height: 84px; border-radius: 20px; }
+  #auth h1 { margin: 0; font-size: 26px; }
+  #auth p { margin: 0; max-width: 32ch; color: var(--sub); }
+  #msg { min-height: 1.4em; color: var(--sub); font-size: 14px; }
+  #msg.err { color: var(--erro); }
+  .primario { background: var(--acento); color: var(--acento-texto); padding: 14px 22px; border-radius: 14px; font-weight: 600; min-height: 48px; }
+  .secundario { background: var(--card); border: 1px solid var(--linha); padding: 12px 18px; border-radius: 14px; min-height: 48px; }
+
+  #app { height: 100%; display: flex; flex-direction: column; }
+  main { flex: 1; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 16px) 16px 24px; }
+  .tela { max-width: 640px; margin: 0 auto; }
+  h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.25; }
+  .data { margin: 0 0 16px; color: var(--sub); font-size: 14px; text-transform: capitalize; }
+
+  nav { display: flex; border-top: 1px solid var(--linha); background: var(--card); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 8px; color: var(--sub); font-size: 12px; min-height: 56px; }
+  nav button[aria-current="true"] { color: var(--acento); font-weight: 600; }
+
+  .player { background: var(--card); border: 1px solid var(--linha); border-radius: 20px; padding: 16px; }
+  .player.chamar { border-color: var(--acento); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 30%, transparent); }
+  .aviso-toque { margin: 0 0 10px; color: var(--acento); font-weight: 600; font-size: 14px; text-align: center; }
+  .linha { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 10px 0 4px; }
+  .linha button { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; }
+  .linha .tocar { width: 76px; height: 76px; background: var(--acento); color: var(--acento-texto); }
+  .linha .tocar svg { width: 34px; height: 34px; }
+  .tempos { display: flex; justify-content: space-between; color: var(--sub); font-size: 13px; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--acento); height: 32px; margin: 0; }
+  .vel { align-self: center; min-width: 56px; height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--linha); font-weight: 600; font-size: 14px; }
+
+  .manchetes { list-style: none; margin: 18px 0 0; padding: 0; }
+  .manchetes li { padding: 12px 0; border-top: 1px solid var(--linha); }
+  .manchetes small { display: block; color: var(--sub); font-size: 12px; margin-top: 2px; }
+
+  .dia { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--card); border: 1px solid var(--linha);
+    border-radius: 16px; padding: 14px; margin-bottom: 10px; min-height: 64px; }
+  .dia.atual { border-color: var(--acento); }
+  .dia .txt { flex: 1; min-width: 0; }
+  .dia .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+  .dia .s { color: var(--sub); font-size: 13px; text-transform: capitalize; }
+  .dia .ok { color: var(--acento); }
+  .vazio { color: var(--sub); text-align: center; padding: 40px 0; }
+
+  .opcao { background: var(--card); border: 1px solid var(--linha); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .opcao p { margin: 4px 0 12px; color: var(--sub); font-size: 14px; }
+  .opcao strong { display: block; }
+  #versao { text-align: center; color: var(--sub); font-size: 12px; margin-top: 18px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-volta" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M9.5 10v4.5M13.5 10h-2.2v2.2h1.3a1.2 1.2 0 0 1 0 2.4h-1.4" stroke-width="1.5"/></symbol>
+  <symbol id="i-avanca" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/><path d="M9.5 10v4.5M13.5 10h-2.2v2.2h1.3a1.2 1.2 0 0 1 0 2.4h-1.4" stroke-width="1.5"/></symbol>
+  <symbol id="i-hoje" viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4.5" height="6" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="6" rx="1.5"/></symbol>
+  <symbol id="i-dias" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8.5 3v4M15.5 3v4"/></symbol>
+  <symbol id="i-sino" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<div id="erros" hidden></div>
+
+<div id="carregando">Carregando…</div>
+
+<section id="auth" hidden>
+  <img src="icons/icon-192.png" alt="">
+  <h1>testoNews</h1>
+  <p>As notícias do esporte em áudio, todo dia.</p>
+  <button id="github" class="primario">Entrar com o GitHub</button>
+  <div id="msg"></div>
+</section>
+
+<div id="app" hidden>
+  <main>
+    <section id="v-hoje" class="tela">
+      <h2 id="titulo"></h2>
+      <p class="data" id="data"></p>
+      <div class="player" id="player">
+        <p class="aviso-toque" id="avisoToque" hidden>Toque em play para ouvir</p>
+        <input type="range" id="barra" min="0" max="100" step="1" value="0" aria-label="Posição">
+        <div class="tempos"><span id="t-pos">0:00</span><span id="t-dur">0:00</span></div>
+        <div class="linha">
+          <button id="volta" aria-label="Voltar 15 segundos"><svg class="i"><use href="#i-volta"/></svg></button>
+          <button id="tocar" class="tocar" aria-label="Tocar"><svg class="i" id="ic-tocar"><use href="#i-play"/></svg></button>
+          <button id="avanca" aria-label="Avançar 15 segundos"><svg class="i"><use href="#i-avanca"/></svg></button>
+        </div>
+        <div class="linha" style="margin-top:2px"><button id="vel" class="vel" aria-label="Velocidade">1x</button></div>
+      </div>
+      <ul class="manchetes" id="manchetes"></ul>
+    </section>
+
+    <section id="v-dias" class="tela" hidden>
+      <h2>Outros dias</h2>
+      <p class="data">Guardamos os últimos 30 dias.</p>
+      <div id="lista-dias"></div>
+    </section>
+
+    <section id="v-ajustes" class="tela" hidden>
+      <h2>Ajustes</h2>
+      <p class="data" id="conta"></p>
+      <div class="opcao">
+        <strong>Aviso do episódio do dia</strong>
+        <p id="avisoEstado">Receba uma notificação quando o áudio novo sair. Ao tocar nela, o app abre e começa a tocar.</p>
+        <button id="notificar" class="primario">Ativar notificações</button>
+      </div>
+      <div class="opcao"><button id="sair" class="secundario">Sair da conta</button></div>
+      <div id="versao"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-v="hoje" aria-current="true"><svg class="i"><use href="#i-hoje"/></svg>Hoje</button>
+    <button data-v="dias"><svg class="i"><use href="#i-dias"/></svg>Dias</button>
+    <button data-v="ajustes"><svg class="i"><use href="#i-sino"/></svg>Ajustes</button>
+  </nav>
+</div>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script>
+// Erros sempre visíveis: nunca tela branca.
+function mostrarFalha(texto) {
+  const e = document.getElementById("erros");
+  e.hidden = false;
+  e.textContent = "Erro: " + texto;
+}
+window.addEventListener("error", (ev) => mostrarFalha(ev.message));
+window.addEventListener("unhandledrejection", (ev) => mostrarFalha((ev.reason && ev.reason.message) || String(ev.reason)));
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" onerror="mostrarFalha('não consegui carregar a biblioteca do Supabase (verifique a internet)')"></script>
+<script>
+const SUPABASE_URL = "https://pnojsmnslhzmiizghfdh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_mV-yEkVoNrkL-F3nRQ5u-g_Pd-VzNNP";
+const VAPID_PUBLICA = "BL9Wf-v4ugqsgznF2jyBYgoR-6AiDbWECDvGVldG3GHKUls2I4p24mq9OIB4mLML_Ucs-mvgH71_9LIdzKI43d4";
+const VERSAO = "2026-12-14.1";
+// lock sem espera: o padrão trava o app esperando a sessão se ficar preso entre abas.
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { lock: (_n, _e, fn) => fn() } });
+
+const $ = (id) => document.getElementById(id);
+$("versao").textContent = "Versão " + VERSAO;
+const msg = (t, k = "") => { $("msg").textContent = t; $("msg").className = k; };
+const LS = {
+  ler: (k, pad) => { try { const v = localStorage.getItem("testonews:" + k); return v === null ? pad : JSON.parse(v); } catch { return pad; } },
+  gravar: (k, v) => { try { localStorage.setItem("testonews:" + k, JSON.stringify(v)); } catch {} },
+};
+
+// ---------- episódios e player ----------
+const audio = $("audio");
+let episodios = LS.ler("eps", []);
+let atual = null; // episódio selecionado
+const VELS = [1, 1.25, 1.5, 1.75, 2];
+let vel = LS.ler("vel", 1);
+
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const diaExtenso = (d) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+
+function desenharDias() {
+  const lista = $("lista-dias");
+  lista.replaceChildren();
+  if (!episodios.length) { lista.innerHTML = '<div class="vazio">Nenhum episódio ainda.</div>'; return; }
+  for (const e of episodios) {
+    const b = document.createElement("button");
+    b.className = "dia" + (atual && atual.data === e.data ? " atual" : "");
+    const ouvido = LS.ler("ouvido:" + e.data, false);
+    b.innerHTML = '<div class="txt"><div class="t"></div><div class="s"></div></div>' +
+      (ouvido ? '<svg class="i ok"><use href="#i-check"/></svg>' : "");
+    b.querySelector(".t").textContent = e.titulo;
+    b.querySelector(".s").textContent = diaExtenso(e.data) + " · " + fmt(e.duracao);
+    b.addEventListener("click", () => { selecionar(e.data, true); irPara("hoje"); });
+    lista.appendChild(b);
+  }
+}
+
+function desenharAtual() {
+  if (!atual) {
+    $("titulo").textContent = "Sem episódio ainda";
+    $("data").textContent = "O primeiro sai na próxima geração diária.";
+    $("manchetes").replaceChildren();
+    return;
+  }
+  $("titulo").textContent = atual.titulo;
+  $("data").textContent = diaExtenso(atual.data);
+  $("t-dur").textContent = fmt(atual.duracao);
+  const ul = $("manchetes");
+  ul.replaceChildren();
+  for (const m of atual.manchetes || []) {
+    const li = document.createElement("li");
+    li.textContent = m.titulo;
+    const s = document.createElement("small");
+    s.textContent = m.fonte;
+    li.appendChild(s);
+    ul.appendChild(li);
+  }
+}
+
+function selecionar(data, tocar) {
+  const e = episodios.find((x) => x.data === data);
+  if (!e) return false;
+  if (atual && atual.data === e.data && audio.src) {
+    if (tocar) tentarTocar();
+    return true;
+  }
+  atual = e;
+  LS.gravar("atual", e.data);
+  audio.src = "episodios/" + e.arquivo;
+  audio.playbackRate = vel;
+  const pos = LS.ler("pos:" + e.data, 0);
+  audio.addEventListener("loadedmetadata", () => { if (pos && pos < audio.duration - 3) audio.currentTime = pos; }, { once: true });
+  desenharAtual();
+  desenharDias();
+  atualizarSessao();
+  if (tocar) tentarTocar();
+  return true;
+}
+
+// O navegador pode barrar o início automático (principalmente ao abrir pela notificação).
+// Nesse caso destaca o player para um toque só resolver.
+function tentarTocar() {
+  const p = audio.play();
+  if (p && p.catch) p.catch(() => { $("player").classList.add("chamar"); $("avisoToque").hidden = false; });
+}
+
+function atualizarIconeTocar() {
+  const tocando = !audio.paused;
+  $("ic-tocar").innerHTML = '<use href="#i-' + (tocando ? "pause" : "play") + '"/>';
+  $("tocar").setAttribute("aria-label", tocando ? "Pausar" : "Tocar");
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = tocando ? "playing" : "paused";
+}
+
+function atualizarSessao() {
+  if (!("mediaSession" in navigator) || !atual) return;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: atual.titulo, artist: "testoNews", album: diaExtenso(atual.data),
+    artwork: [{ src: "icons/icon-512.png", sizes: "512x512", type: "image/png" }],
+  });
+}
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.setActionHandler("play", () => audio.play());
+  navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+  navigator.mediaSession.setActionHandler("seekbackward", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+  navigator.mediaSession.setActionHandler("seekforward", () => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 15); });
+}
+
+let ultimoGravar = 0;
+audio.addEventListener("timeupdate", () => {
+  const d = audio.duration || (atual && atual.duracao) || 0;
+  $("t-pos").textContent = fmt(audio.currentTime);
+  if (d) { $("barra").max = Math.floor(d); $("barra").value = Math.floor(audio.currentTime); $("t-dur").textContent = fmt(d); }
+  if (atual && Date.now() - ultimoGravar > 2000) { ultimoGravar = Date.now(); LS.gravar("pos:" + atual.data, audio.currentTime); }
+});
+audio.addEventListener("play", () => { $("player").classList.remove("chamar"); $("avisoToque").hidden = true; atualizarIconeTocar(); });
+audio.addEventListener("pause", () => { atualizarIconeTocar(); if (atual) LS.gravar("pos:" + atual.data, audio.currentTime); });
+audio.addEventListener("ended", () => { if (atual) { LS.gravar("ouvido:" + atual.data, true); LS.gravar("pos:" + atual.data, 0); desenharDias(); } atualizarIconeTocar(); });
+audio.addEventListener("error", () => mostrarFalha("não consegui carregar o áudio deste dia"));
+
+$("tocar").addEventListener("click", () => { if (!atual) return; audio.paused ? tentarTocar() : audio.pause(); });
+$("volta").addEventListener("click", () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+$("avanca").addEventListener("click", () => { audio.currentTime = Math.min(audio.duration || 1e9, audio.currentTime + 15); });
+$("barra").addEventListener("input", () => { audio.currentTime = Number($("barra").value); });
+$("vel").addEventListener("click", () => {
+  vel = VELS[(VELS.indexOf(vel) + 1) % VELS.length];
+  audio.playbackRate = vel; LS.gravar("vel", vel); $("vel").textContent = vel + "x";
+});
+$("vel").textContent = vel + "x";
+
+async function carregarEpisodios() {
+  try {
+    const r = await fetch("episodios.json", { cache: "no-cache" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    episodios = await r.json();
+    LS.gravar("eps", episodios);
+  } catch (e) {
+    if (!episodios.length) mostrarFalha("não consegui carregar a lista de episódios: " + e.message);
+  }
+  if (!atual) {
+    const alvo = LS.ler("atual", null);
+    const e = episodios.find((x) => x.data === alvo) || episodios[0];
+    if (e) selecionar(e.data, false); else desenharAtual();
+  } else {
+    atual = episodios.find((x) => x.data === atual.data) || atual;
+    desenharAtual();
+  }
+  desenharDias();
+}
+
+// ---------- abas ----------
+function irPara(v) {
+  for (const id of ["hoje", "dias", "ajustes"]) $("v-" + id).hidden = id !== v;
+  document.querySelectorAll("nav button").forEach((b) => b.setAttribute("aria-current", String(b.dataset.v === v)));
+  document.querySelector("main").scrollTop = 0;
+}
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.v)));
+
+// ---------- notificações (Web Push) ----------
+const urlBase64 = (s) => {
+  const pad = "=".repeat((4 - (s.length % 4)) % 4);
+  const bin = atob((s + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+};
+let registro = null;
+async function estadoNotificacao() {
+  const bt = $("notificar"), aviso = $("avisoEstado");
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    bt.hidden = true; aviso.textContent = "Este navegador não suporta notificações."; return;
+  }
+  if (Notification.permission === "denied") {
+    bt.hidden = true; aviso.textContent = "As notificações estão bloqueadas para este app. Libere nas configurações do Android (Apps > testoNews > Notificações)."; return;
+  }
+  registro = registro || (await navigator.serviceWorker.ready);
+  const sub = await registro.pushManager.getSubscription();
+  bt.hidden = false;
+  bt.textContent = sub ? "Desativar notificações" : "Ativar notificações";
+  bt.dataset.ativa = sub ? "1" : "";
+  if (sub) aviso.textContent = "Ativadas neste aparelho. Você recebe um aviso quando o áudio do dia sair.";
+}
+$("notificar").addEventListener("click", async () => {
+  const bt = $("notificar");
+  bt.disabled = true;
+  try {
+    registro = registro || (await navigator.serviceWorker.ready);
+    const sub = await registro.pushManager.getSubscription();
+    if (sub) {
+      await sb.from("inscricoes_push").delete().eq("endpoint", sub.endpoint);
+      await sub.unsubscribe();
+    } else {
+      if ((await Notification.requestPermission()) !== "granted") return;
+      const nova = await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64(VAPID_PUBLICA) });
+      const j = nova.toJSON();
+      const { error } = await sb.from("inscricoes_push").insert({ endpoint: j.endpoint, chaves: j.keys });
+      // 23505 = já existia: conta como sucesso.
+      if (error && error.code !== "23505") { await nova.unsubscribe(); throw new Error(error.message); }
+    }
+  } catch (e) {
+    mostrarFalha("notificações: " + e.message);
+  } finally {
+    bt.disabled = false;
+    estadoNotificacao();
+  }
+});
+
+// ---------- login ----------
+$("github").addEventListener("click", async () => {
+  const { error } = await sb.auth.signInWithOAuth({ provider: "github", options: { redirectTo: location.origin + location.pathname } });
+  if (error) msg("Não foi possível entrar com o GitHub: " + error.message, "err");
+});
+$("sair").addEventListener("click", async () => {
+  try { const s = await (registro || navigator.serviceWorker.ready).then((r) => r.pushManager.getSubscription()); if (s) { await sb.from("inscricoes_push").delete().eq("endpoint", s.endpoint); await s.unsubscribe(); } } catch {}
+  LS.gravar("uid", null);
+  await sb.auth.signOut();
+});
+
+let usuarioAtual; // undefined = não sabemos; null = sem sessão
+let pedidoTocar = new URLSearchParams(location.search).get("tocar");
+function mostrar(session) {
+  $("carregando").hidden = true;
+  $("auth").hidden = !!session;
+  $("app").hidden = !session;
+  const uid = session && session.user ? session.user.id : null;
+  if (uid === usuarioAtual) return;
+  usuarioAtual = uid;
+  LS.gravar("uid", uid);
+  if (!uid) { audio.pause(); return; }
+  const meta = session.user.user_metadata || {};
+  $("conta").textContent = "Conectado como " + (meta.user_name || session.user.email || "usuário");
+  estadoNotificacao();
+  abrirApp();
+}
+async function abrirApp() {
+  await carregarEpisodios();
+  if (pedidoTocar) {
+    const ok = selecionar(pedidoTocar === "1" ? (episodios[0] || {}).data : pedidoTocar, true);
+    if (ok) irPara("hoje");
+    pedidoTocar = null;
+    history.replaceState(null, "", location.pathname);
+  }
+}
+
+// Abre já com a cópia local, sem esperar a sessão nem o servidor.
+if (LS.ler("uid", null) && episodios.length) {
+  $("carregando").hidden = true;
+  $("app").hidden = false;
+  const e = episodios.find((x) => x.data === LS.ler("atual", null)) || episodios[0];
+  selecionar(e.data, false);
+  desenharDias();
+}
+sb.auth.onAuthStateChange((_ev, session) => mostrar(session));
+sb.auth.getSession().then(({ data }) => mostrar(data.session)).catch((e) => { msg("Erro ao restaurar a sessão: " + e.message, "err"); mostrar(null); });
+setTimeout(() => { if (usuarioAtual === undefined) mostrar(null); }, 8000);
+
+// ---------- service worker, mensagens e atualização ----------
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch((e) => mostrarFalha("service worker: " + e.message));
+  // Notificação tocada com o app já aberto.
+  navigator.serviceWorker.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.tocar) { selecionar(ev.data.tocar, true); irPara("hoje"); }
+  });
+}
+
+// O app instalado volta do segundo plano sem buscar a página: confere a versão publicada.
+async function conferirVersao() {
+  try {
+    const r = await fetch("versao.txt", { cache: "no-store" });
+    if (!r.ok) return;
+    const publicada = (await r.text()).trim();
+    if (publicada && publicada !== VERSAO) {
+      if (sessionStorage.getItem("testonews:recarga") === publicada) return; // trava contra recarregar em loop
+      sessionStorage.setItem("testonews:recarga", publicada);
+      location.reload();
+    }
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  conferirVersao();
+  if (usuarioAtual) carregarEpisodios();
+});
+conferirVersao();
+</script>
+</body>
+</html>
